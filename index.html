@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Star</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #05060f;
+    overflow: hidden;
+  }
+  #stage {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  #stage svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  #controls {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 10px;
+    z-index: 10;
+  }
+  #controls button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 22px;
+    font: 600 15px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    color: #fffaf0;
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.25);
+    border-radius: 999px;
+    backdrop-filter: blur(6px);
+    cursor: pointer;
+  }
+  #controls button:hover { background: rgba(255,255,255,0.16); }
+  #replay {
+    padding: 10px 22px;
+  }
+  #replay svg { display: block; }
+  #loop svg { display: block; }
+  #loop.active {
+    background: rgba(255,250,240,0.92);
+    color: #05060f;
+    border-color: rgba(255,250,240,0.92);
+  }
+  #slowmo {
+    position: relative;
+    display: flex;
+    padding: 4px;
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.25);
+    border-radius: 999px;
+    backdrop-filter: blur(6px);
+    cursor: pointer;
+    user-select: none;
+    font: 600 14px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  #slowmo .knob {
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    width: calc(50% - 4px);
+    height: calc(100% - 8px);
+    background: rgba(255,250,240,0.92);
+    border-radius: 999px;
+    transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  #slowmo.active .knob { transform: translateX(100%); }
+  #slowmo .opt {
+    position: relative;
+    z-index: 1;
+    flex: 1;
+    min-width: 92px;
+    padding: 7px 12px;
+    text-align: center;
+    color: rgba(255,250,240,0.55);
+    transition: color 0.25s;
+    white-space: nowrap;
+  }
+  #slowmo:not(.active) .opt.realtime { color: #05060f; }
+  #slowmo.active .opt.slowmo { color: #05060f; }
+</style>
+</head>
+<body>
+  <div id="stage"></div>
+  <div id="controls">
+    <button id="replay" onclick="replay()" aria-label="Replay">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M4 2.5v11l9-5.5z"/></svg>Replay
+    </button>
+    <button id="loop" onclick="toggleLoop()">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6a4 4 0 0 1 4-4h4l-1.5-1.5M13 10a4 4 0 0 1-4 4H5l1.5 1.5"/></svg>Loop
+    </button>
+    <div id="slowmo" onclick="toggleSlow()" role="switch">
+      <span class="knob"></span>
+      <span class="opt realtime">Real-time</span>
+      <span class="opt slowmo">Slow-mo 2x</span>
+    </div>
+  </div>
+<script>
+  const svgMarkup = (dur, loop) => {
+    const rc = loop ? 'repeatCount="indefinite"' : 'fill="freeze"';
+    const total = dur + 3;
+    const k1 = (dur * 0.723 / total).toFixed(4);
+    const k2 = (dur * 0.964 / total).toFixed(4);
+    const k3 = (dur / total).toFixed(4);
+    return `
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 844 390" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <radialGradient id="sky" cx="50%" cy="40%" r="75%">
+      <stop offset="0%" stop-color="#1a2348"/>
+      <stop offset="100%" stop-color="#05060f"/>
+    </radialGradient>
+  </defs>
+  <rect width="844" height="390" fill="url(#sky)"/>
+  <g fill="#ffffff">
+    <circle cx="90" cy="50" r="1.1" opacity="0.7"/>
+    <circle cx="50" cy="130" r="0.8" opacity="0.5"/>
+    <circle cx="70" cy="300" r="1.3" opacity="0.8"/>
+    <circle cx="150" cy="355" r="0.9" opacity="0.6"/>
+    <circle cx="260" cy="35" r="1" opacity="0.6"/>
+    <circle cx="500" cy="90" r="0.8" opacity="0.5"/>
+    <circle cx="700" cy="200" r="1.2" opacity="0.7"/>
+    <circle cx="560" cy="330" r="1" opacity="0.6"/>
+    <circle cx="760" cy="360" r="0.9" opacity="0.5"/>
+    <circle cx="180" cy="250" r="0.8" opacity="0.5"/>
+    <circle cx="320" cy="150" r="0.9" opacity="0.6"/>
+    <circle cx="430" cy="290" r="0.8" opacity="0.5"/>
+    <circle cx="640" cy="60" r="1" opacity="0.6"/>
+    <circle cx="560" cy="170" r="0.8" opacity="0.5"/>
+    <circle cx="280" cy="320" r="1.1" opacity="0.7"/>
+    <circle cx="420" cy="40" r="0.9" opacity="0.5"/>
+    <circle cx="790" cy="230" r="1" opacity="0.6"/>
+    <circle cx="200" cy="110" r="0.8" opacity="0.5"/>
+    <circle cx="650" cy="280" r="0.9" opacity="0.6"/>
+    <circle cx="380" cy="360" r="0.8" opacity="0.5"/>
+    <circle cx="455" cy="165" r="0.9" opacity="0.6"/>
+    <circle cx="390" cy="220" r="0.8" opacity="0.5"/>
+    <circle cx="460" cy="225" r="1" opacity="0.65"/>
+    <circle cx="400" cy="160" r="0.7" opacity="0.5"/>
+    <circle cx="445" cy="210" r="0.8" opacity="0.55"/>
+    <circle cx="385" cy="185" r="0.9" opacity="0.6"/>
+  </g>
+  <circle cx="422" cy="195" r="1" fill="#ffffff" opacity="0.6">
+    <animate attributeName="r"
+      keyTimes="0;${k1};${k2};${k3};1"
+      values="1;1;2.5;0;0"
+      dur="${total}s"
+      calcMode="linear"
+      ${rc}/>
+    <animate attributeName="opacity"
+      keyTimes="0;${k1};${k2};${k3};1"
+      values="0.6;0.6;1;0;0"
+      dur="${total}s"
+      calcMode="linear"
+      ${rc}/>
+  </circle>
+</svg>`;
+  };
+  const stage = document.getElementById('stage');
+  const slowBtn = document.getElementById('slowmo');
+  const loopBtn = document.getElementById('loop');
+  const BASE = 4.15;
+  let slow = false;
+  let loop = false;
+  function replay() { stage.innerHTML = svgMarkup(slow ? BASE * 2 : BASE, loop); }
+  function toggleSlow() {
+    slow = !slow;
+    slowBtn.classList.toggle('active', slow);
+    replay();
+  }
+  function toggleLoop() {
+    loop = !loop;
+    loopBtn.classList.toggle('active', loop);
+    replay();
+  }
+  replay();
+</script>
+</body>
+</html>
